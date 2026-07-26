@@ -58,14 +58,58 @@ The flow for the app:
 
 On the frontend:
 
-- A small module that stores the token in native storage and hands it out. On the web it does
-  nothing and returns nothing, so the website keeps using the cookie.
+- A small module that stores the token in native storage and hands it out. Use the Preferences
+  plugin, and cache the value in memory so the request layer can read it without awaiting on
+  every call. On the web every function is a no-op returning null, so the website keeps using
+  the cookie. A sketch:
+
+  ```js
+  import { Preferences } from '@capacitor/preferences';
+  import { Capacitor } from '@capacitor/core';
+
+  let cached = null;
+  export function getToken() { return cached; }          // sync, safe in a fetch wrapper
+  export async function loadToken() {                    // call once at startup
+    if (!Capacitor.isNativePlatform()) return null;
+    cached = (await Preferences.get({ key: 'sessionToken' })).value || null;
+    return cached;
+  }
+  export async function storeToken(t) {
+    cached = t || null;
+    if (!Capacitor.isNativePlatform()) return;
+    if (t) await Preferences.set({ key: 'sessionToken', value: t });
+    else await Preferences.remove({ key: 'sessionToken' });
+  }
+  ```
+
 - The request layer attaches the token as a header when it exists. On the web there is no token,
-  so nothing is attached and the cookie still authenticates.
+  so nothing is attached and the cookie still authenticates:
+
+  ```js
+  const token = getToken();
+  fetch(url, {
+    credentials: 'include',   // keeps the cookie working on the web
+    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+  });
+  ```
+
 - A listener for the custom-scheme open event that pulls the token from the incoming URL and
-  stores it.
+  stores it (shown in the native section below).
 - The login action branches: on the web it does the normal redirect, and in the app it opens
-  the system browser with the app flag set.
+  the system browser with the app flag set:
+
+  ```js
+  if (!Capacitor.isNativePlatform()) {
+    window.location.href = `${API}/auth/login`;          // web: normal redirect
+  } else {
+    const { Browser } = await import('@capacitor/browser');
+    await Browser.open({ url: `${API}/auth/login?native=1` }); // app: system browser
+  }
+  ```
+
+Keep all of this web-versus-native branching behind one small platform module, so it does not get
+scattered through the app. Load the stored token before the first render, so the first auth check
+already carries it and a logged-in user is not flashed the login screen.
 
 On the backend:
 
@@ -79,9 +123,43 @@ On the backend:
 On the native side:
 
 - Register the custom URL scheme in the Android manifest so the OS routes those URLs to the
-  app. The scheme value also lives in a generated strings resource that Capacitor reads, so
-  make sure both agree. A stale value here silently breaks the return leg, and it is easy to
-  miss.
+  app. Add an intent filter to the main activity for a scheme and host of your choosing:
+
+  ```xml
+  <intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <category android:name="android.intent.category.BROWSABLE" />
+    <data android:scheme="com.example.yourapp" android:host="auth" />
+  </intent-filter>
+  ```
+
+  The scheme value also lives in a generated strings resource that Capacitor reads (a
+  `custom_url_scheme` string). Make sure both agree. A stale value here silently breaks the
+  return leg, and it is easy to miss. After changing it, confirm the OS actually registered the
+  scheme:
+
+  ```bash
+  adb shell pm dump com.example.yourapp | grep -i "com.example.yourapp://"
+  ```
+
+The listener in the app that catches the return looks roughly like this, using the App plugin.
+It reads the token from the incoming URL, stores it, and closes the browser tab:
+
+```js
+import { App } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
+
+App.addListener('appUrlOpen', async ({ url }) => {
+  if (!url.includes('://auth')) return;
+  const token = new URLSearchParams(url.split('?')[1] || '').get('token');
+  try { await Browser.close(); } catch {}
+  if (token) {
+    await storeToken(token);   // your native storage wrapper
+    refreshAuthState();        // force a fresh auth fetch, see the gotchas below
+  }
+});
+```
 
 ## Real-time connections need their own handling
 
@@ -107,10 +185,25 @@ Tokens are tied to whichever backend signed them. A token from your local backen
 validate against production, and the reverse. After switching which backend the app points at,
 clear the app's stored token or log in again, or you will chase a phantom failure.
 
+## Confirming the backend actually has the app path deployed
+
+When login opens the browser, succeeds, but does not return to the app, a common cause is that
+the backend serving production does not yet have the app-aware login code, even though it is
+committed. Before debugging the app, confirm the deployed backend behaves differently for an app
+login than a web one. If the app flag is carried in the backend's signed state, you can see that
+difference in the state value the login endpoint sets. Hit the login start once without the flag
+and once with it, and compare. If they are identical, production is running the old code, and no
+amount of app-side debugging will help until it is deployed.
+
+The same reasoning applies to any server-side behavior you added: verify it against the actual
+deployed server, not just your local one, because the app talks to the deployed server.
+
 ## Environments
 
 Two things outside the code must line up for the app's login to work in production: the
 backend's allowed origins must include the app's origin, and the login provider's console must
 list the production callback the backend uses. If the deep-link scheme or the app id changes
 later, the backend's redirect target for the app must change to match, so keep that in
-configuration rather than hardcoded.
+configuration rather than hardcoded. When the app id changes, the deep-link scheme changes in
+several places at once: the manifest intent filter, the generated strings resource, and the
+backend's redirect target. Change all of them together, or the return leg breaks.
