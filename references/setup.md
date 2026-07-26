@@ -4,6 +4,10 @@ This step is mechanical. It installs the packages, creates one config file, and 
 native Android project. It does not touch your React code, and it does not change how the
 website builds.
 
+The commands and code in this file worked with Capacitor's version 8 line. Capacitor moves, so
+confirm the current shape against the official docs if the installed major version is different.
+See [research-and-getting-unstuck.md](research-and-getting-unstuck.md) for how to verify.
+
 ## Install the packages
 
 You need the core, the CLI, and the Android platform. Most projects also want a few plugins
@@ -35,6 +39,20 @@ unique identifier once it reaches a store. Use reverse-domain form. If the perso
 domain, the reverse of it is a clean choice. If not, a personal namespace works. Avoid baking a
 transient detail into the id, and avoid anything that will read wrong later, because you cannot
 change it after publishing.
+
+Initialize the config with the CLI, then confirm the file. A JSON config looks like this:
+
+```bash
+npx cap init "Your App Name" com.example.yourapp --web-dir dist
+```
+
+```json
+{
+  "appId": "com.example.yourapp",
+  "appName": "Your App Name",
+  "webDir": "dist"
+}
+```
 
 ## Add the Android platform
 
@@ -74,6 +92,22 @@ Ignore the build output inside it: the Gradle build folders, the local machine p
 and the copied web assets that `sync` regenerates. Capacitor drops its own ignore file inside
 the android project that handles most of this. Add ignores for anything sensitive you create
 later, especially signing keys and their credential files.
+
+A starting set of ignore entries for the project root, adjusting the paths to where the android
+folder sits:
+
+```
+# Capacitor / Android build output and machine-local files
+**/android/.gradle/
+**/android/build/
+**/android/app/build/
+**/android/local.properties
+**/android/app/src/main/assets/public/
+# Signing secrets (added later) — never commit these
+*.jks
+*.keystore
+**/keystore.properties
+```
 
 ## Confirm the website is untouched
 
