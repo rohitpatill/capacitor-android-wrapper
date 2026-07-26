@@ -80,6 +80,17 @@ When something breaks along the way, check
 [references/troubleshooting.md](references/troubleshooting.md) first. It lists the failures
 that actually happen and what causes each one, so you can skip the guessing.
 
+When the guidance runs out, a version has moved, or the problem is not in the troubleshooting
+list, read
+[references/research-and-getting-unstuck.md](references/research-and-getting-unstuck.md). It
+covers how to navigate these files, which authoritative sources to check, and when and how to run
+a proper research pass instead of guessing.
+
+Each reference file carries the concrete commands and code snippets for its step, alongside the
+reasoning. The snippets are generic and use placeholder names; adapt the app id, ports, paths,
+and URLs to the actual project. They reflect what worked at the time of writing, so verify
+anything version-specific against current docs.
+
 ## How to work through this with someone
 
 Do not dump all the steps at once. This is a sequence with real decision points, and each step
@@ -99,6 +110,8 @@ depends on the previous one working. A good rhythm:
 Capacitor and the Android toolchain move. Version numbers and required SDK levels go stale.
 When a version matters to the task, do not trust memory. Check the current Capacitor docs or
 the tool's changelog. It is cheaper to verify than to build against a number that changed.
+[references/research-and-getting-unstuck.md](references/research-and-getting-unstuck.md) says
+which sources to trust and how to brief a research pass so it comes back with a usable answer.
 
 ## The mental model to keep
 
