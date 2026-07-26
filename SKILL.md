@@ -7,8 +7,10 @@ description: >-
   the Google Play Store, build a shareable APK, test it on a real phone, or cut a new release
   bundle. Covers the whole path: machine setup, adding Capacitor, running on a device,
   fixing the auth and networking problems that a WebView creates, app icons and splash
-  screens, and signing plus uploading a release to Play. Triggers include "put my React app
-  on the Play Store", "make an Android app from my website", "wrap my React app with
+  screens, and signing the release bundle that gets uploaded to Play. Stops once you have a
+  signed bundle ready to upload; it does not walk through the Play Console screens themselves.
+  Triggers include "put my React app on the Play Store", "make an Android app from my
+  website", "wrap my React app with
   Capacitor", "build an APK", "why does login fail inside my app", or "build a new Android
   release".
 ---
@@ -66,9 +68,13 @@ reference for a step when you reach that step, not all upfront.
 6. **Add the app icon and splash screen.** There is a specific trap here that makes the icon
    come out tiny. See [references/icons-and-splash.md](references/icons-and-splash.md).
 
-7. **Sign and ship a release.** Create a keystore, wire up signing, build the AAB, and upload
-   to Play. The keystore is permanent and irreplaceable, so handle it carefully. See
-   [references/release-and-play-store.md](references/release-and-play-store.md).
+7. **Sign and build the release bundle.** Create a keystore, wire up signing, and build the
+   signed AAB. The keystore is permanent and irreplaceable, so handle it carefully. This is
+   where the skill ends: you hand over a bundle that is ready to upload. See
+   [references/release-signing.md](references/release-signing.md).
+
+Uploading that bundle to the store, filling in the listing, and running the store's testing
+process are the person's own job in the Play Console, and are outside what this skill covers.
 
 When something breaks along the way, check
 [references/troubleshooting.md](references/troubleshooting.md) first. It lists the failures
@@ -90,11 +96,9 @@ depends on the previous one working. A good rhythm:
 
 ## Research when the ground shifts
 
-Capacitor, the Android toolchain, and Play Console policies all move. Version numbers,
-required SDK levels, and store requirements go stale. When a version or a policy matters to
-the task, do not trust memory. Check the current Capacitor docs, the tool's changelog, or the
-Play Console screen in front of the person. It is cheaper to verify than to build against a
-number that changed.
+Capacitor and the Android toolchain move. Version numbers and required SDK levels go stale.
+When a version matters to the task, do not trust memory. Check the current Capacitor docs or
+the tool's changelog. It is cheaper to verify than to build against a number that changed.
 
 ## The mental model to keep
 
@@ -104,5 +108,5 @@ number that changed.
 - The web build is baked into the app at build time. If you change which backend it talks to,
   you have to rebuild the app, not just redeploy the website.
 - Anything that changes the native shell (a plugin, a permission, the icon, an SDK bump) needs
-  a fresh bundle uploaded to the store. Pure web changes do not, if you use live updates, but
-  live updates are a separate paid choice and most projects skip them.
+  a fresh bundle. So does any web change, unless you add live updates, which are a separate
+  paid choice that most projects skip.
