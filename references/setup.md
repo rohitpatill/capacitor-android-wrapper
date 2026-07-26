@@ -103,7 +103,7 @@ folder sits:
 **/android/app/build/
 **/android/local.properties
 **/android/app/src/main/assets/public/
-# Signing secrets (added later) — never commit these
+# Signing secrets (added later): never commit these
 *.jks
 *.keystore
 **/keystore.properties
