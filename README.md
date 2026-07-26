@@ -2,7 +2,7 @@
 
 # Capacitor Android Wrapper
 
-**A Claude skill that turns an existing React web app into a native Android app, without rewriting the UI.**
+**An agent skill that turns an existing React web app into a native Android app, without rewriting the UI.**
 
 <sub>Machine setup · Capacitor · running on a real phone · auth · icons · signing a release bundle</sub>
 
@@ -12,9 +12,10 @@
 
 ## What this is
 
-This repository is a [Claude](https://claude.com/claude-code) skill. A skill is a focused guide
-that an AI coding agent loads when it recognizes a matching task, so it can do that task well
-instead of figuring it out from scratch.
+This repository is an agent skill. A skill is a focused guide that an AI coding agent loads when
+it recognizes a matching task, so it can do that task well instead of figuring it out from
+scratch. It follows the portable skill format, a `SKILL.md` with reference files, so it works in
+any agent harness that supports skills, not one specific tool.
 
 This one covers a specific job: taking a React web app that already works and shipping it as an
 Android app using [Capacitor](https://capacitorjs.com/). Capacitor puts your existing web build
@@ -54,8 +55,8 @@ bundle. It is written to be generic, so it applies to your project, not one spec
 
 ## How to use it
 
-Add this skill to your Claude Code skills, then describe the task in your own words, for example
-"put my React app on the Play Store" or "why does login fail inside my app". Claude loads the
+Add this skill to your agent's skills, then describe the task in your own words, for example
+"put my React app on the Play Store" or "why does login fail inside my app". The agent loads the
 skill when the task matches and works through it with you, reading each detailed reference only
 when that step is reached.
 
