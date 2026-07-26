@@ -40,10 +40,28 @@ This opens the project in Android Studio. Pick the connected phone in the device
 press Run. The first build downloads a large pile of Gradle dependencies and takes several
 minutes. Later builds are fast. This is normal, not a hang.
 
-The terminal route is handy once you are comfortable. Gradle needs a Java runtime, so point
-`JAVA_HOME` at the JDK bundled with Android Studio, then run the Gradle wrapper from inside the
-android folder to assemble a debug build. That produces a debug APK under the android project's
-build output. You can install it with `adb install`.
+The terminal route is handy once you are comfortable. Gradle needs a Java runtime, so point the
+Java home at the JDK bundled with Android Studio, then run the Gradle wrapper from inside the
+android folder. On Windows PowerShell, that looks like this, adjusting the two paths to the
+machine:
+
+```powershell
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+cd path\to\android
+.\gradlew.bat assembleDebug
+```
+
+That produces a debug APK under the android project's build output, at a path like
+`app/build/outputs/apk/debug/app-debug.apk`. Install and launch it over the cable:
+
+```bash
+adb install -r path/to/app-debug.apk
+adb shell monkey -p com.example.yourapp -c android.intent.category.LAUNCHER 1
+```
+
+The install flag keeps existing app data, so a stored session survives a reinstall. The launch
+line just starts the app by its package id. Use your own app id in place of the example.
 
 ## See what the app is actually doing
 
@@ -72,6 +90,21 @@ instead, so edits reload on the phone. Start the dev server bound to the network
 can reach it, then add a server block to the Capacitor config pointing at the dev server's
 address, and sync. The app now loads live.
 
+The server block in the Capacitor config points at the dev server, and the cleartext flag lets
+it load over plain HTTP:
+
+```json
+{
+  "appId": "com.example.yourapp",
+  "appName": "Your App Name",
+  "webDir": "dist",
+  "server": {
+    "url": "http://192.168.1.50:5173",
+    "cleartext": true
+  }
+}
+```
+
 One firm rule: remove that server block before building anything you intend to ship. A release
 must load its own bundled files, not a dev server. Leaving that block in is a classic way to
 ship a broken app that only worked on your desk.
@@ -79,5 +112,22 @@ ship a broken app that only worked on your desk.
 ## Keeping the screen awake
 
 While testing over USB, the phone may keep locking, which interrupts things. There is a
-developer setting to keep the screen on while charging over USB. Turning it on saves a lot of
-small frustration during a testing session.
+developer setting to keep the screen on while charging over USB. You can also set it from the
+terminal:
+
+```bash
+adb shell svc power stayon usb
+```
+
+Turning it on saves a lot of small frustration during a testing session.
+
+## Capturing what is on the phone
+
+To see the phone's screen from the terminal, pull a screenshot:
+
+```bash
+adb exec-out screencap -p > screen.png
+```
+
+Do the redirect in a shell that handles binary cleanly. Some shells corrupt the PNG by adding a
+byte-order mark, so if the image will not open, that is usually why.
