@@ -10,10 +10,22 @@ size the Android project needs from that one source: all the launcher icon densi
 variant, the adaptive-icon layers, and the splash screens in light and dark. You do not make
 each size by hand.
 
+The official tool is Capacitor's assets generator. It reads a source image and writes all the
+sizes into the native project:
+
+```bash
+npm install --save-dev @capacitor/assets
+# place the source image where the tool expects it (an assets folder at the project root),
+# then generate:
+npx capacitor-assets generate --android
+npm uninstall @capacitor/assets
+```
+
 That generator tends to pull in an image library with a long list of known vulnerabilities. It
 is a development-time tool that never ships in the app, so the pragmatic approach is to install
 it, generate the images, then uninstall it, leaving only the generated image files behind. That
-keeps the vulnerable dependency out of the project.
+keeps the vulnerable dependency out of the project. Confirm the vulnerability count drops back to
+its baseline after uninstalling.
 
 ## The trap: padding gets applied twice
 
@@ -44,6 +56,21 @@ The generator often reformats the Android manifest as a side effect. If you have
 manifest for permissions or a deep-link scheme, confirm those edits survived the regeneration.
 It is easy to lose a microphone permission or a custom URL scheme this way and not notice until
 something breaks later.
+
+For reference, permissions the app needs go in the manifest as siblings of the application block.
+A microphone feature, for instance, needs these, and without them microphone capture in the
+WebView silently fails:
+
+```xml
+<uses-permission android:name="android.permission.RECORD_AUDIO" />
+<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+```
+
+After a build, confirm a permission is actually present and granted on the device:
+
+```bash
+adb shell dumpsys package com.example.yourapp | grep RECORD_AUDIO
+```
 
 ## Launcher icon caching
 
