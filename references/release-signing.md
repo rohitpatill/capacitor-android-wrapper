@@ -33,22 +33,71 @@ list before you create them, so there is no window where they could be staged by
 
 You can create it inside Android Studio, through its signed-bundle flow, which has the advantage
 that you type the passwords into the IDE rather than into a shell where they could land in
-history. There is also a command-line key tool, shipped with the JDK, that creates one. Either
-way you choose a store password, a key alias, and a key password, and a validity long enough to
-outlast the app.
+history. There is also the key tool shipped with the JDK. Using the JDK bundled with Android
+Studio:
+
+```bash
+keytool -genkeypair -v -keystore your-release.jks -storetype PKCS12 \
+  -keyalg RSA -keysize 2048 -validity 10000 -alias yourapp
+```
+
+It prompts for a store password and some identity fields. Choose a validity long enough to
+outlast the app. Confirm the key landed:
+
+```bash
+keytool -list -v -keystore your-release.jks
+```
 
 ## Wire signing into the build without leaking secrets
 
 The clean pattern is to keep the signing credentials in a separate properties file that is
-ignored by version control, and have the build read from it. The build config loads that file if
-it exists and uses it to sign the release. If the file is absent, for a fresh clone or a
-debug-only build, the build simply skips release signing and still works. That way the project
-builds for anyone without the secrets, and only someone with the credential file can produce a
-signed release.
+ignored by version control, and have the build read from it. The properties file holds the path
+and passwords:
+
+```
+storeFile=your-release.jks
+storePassword=...
+keyAlias=yourapp
+keyPassword=...
+```
+
+The build config loads that file if it exists and uses it to sign the release. In the app's
+Gradle build, before the android block, read the file, and inside the android block wire it into
+a signing config and the release build type:
+
+```groovy
+def keystorePropsFile = rootProject.file("keystore.properties")
+def keystoreProps = new Properties()
+def hasKeystore = keystorePropsFile.exists()
+if (hasKeystore) { keystoreProps.load(new FileInputStream(keystorePropsFile)) }
+
+android {
+  signingConfigs {
+    if (hasKeystore) {
+      release {
+        storeFile rootProject.file(keystoreProps['storeFile'])
+        storePassword keystoreProps['storePassword']
+        keyAlias keystoreProps['keyAlias']
+        keyPassword keystoreProps['keyPassword']
+      }
+    }
+  }
+  buildTypes {
+    release {
+      if (hasKeystore) { signingConfig signingConfigs.release }
+    }
+  }
+}
+```
+
+If the file is absent, for a fresh clone or a debug-only build, the build simply skips release
+signing and still works. That way the project builds for anyone without the secrets, and only
+someone with the credential file can produce a signed release.
 
 Include a template of that properties file, with placeholder values, so anyone setting up
 release signing later knows exactly what fields it needs. The template is safe to commit because
-it holds no real values.
+it holds no real values, but make sure the real properties file and the keystore itself are both
+in the ignore list before you create them.
 
 ## Store-managed signing
 
@@ -71,18 +120,39 @@ bundle, or the store rejects it as a duplicate.
 ## Build the bundle
 
 Build the web app, sync it into the native project, then have Gradle assemble the signed release
-bundle. With the signing credentials in place, the output is a signed bundle in the release
-output folder.
+bundle:
+
+```bash
+npm run build && npx cap sync android
+# then, with JAVA_HOME set to the bundled JDK, from the android folder:
+./gradlew bundleRelease
+```
+
+With the signing credentials in place, the output is a signed bundle in the release output
+folder, at a path like `app/build/outputs/bundle/release/app-release.aab`. For a signed APK
+instead of a bundle, use the assemble-release task rather than the bundle task.
 
 ## Verify before handing it over
 
-A few checks catch the mistakes that would otherwise only surface after upload:
+A few checks catch the mistakes that would otherwise only surface after upload. A bundle is a
+zip, so you can inspect it:
 
-- Confirm the production URL is baked into the shipped web assets and no development URL is.
-- Confirm the bundle is signed with your key, using the signing verification tool from the
-  Android build tools to print the certificate.
+- Confirm the production URL is baked into the shipped web assets and no development URL is. The
+  web assets live under a public assets path inside the bundle; extract a JS file and grep it for
+  your API base URL and for any stray localhost.
+- Confirm the bundle is signed with your key. The signing verification tool from the Android
+  build tools prints the certificate; expect your identity in it. For an APK:
+
+  ```bash
+  apksigner verify --print-certs your-app.apk
+  ```
+
 - Confirm no development-only settings, like the cleartext network config, leaked into the
-  release. That config should be scoped to debug builds and absent from the release.
+  release. List the bundle contents and check the network security config is not present:
+
+  ```bash
+  unzip -l app-release.aab | grep -i network_security   # expect no match
+  ```
 
 Once those pass, the bundle is ready to upload. That is where this skill ends.
 
